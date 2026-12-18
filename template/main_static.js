@@ -24,11 +24,28 @@ $('#sidenav').find('a').on('click', function(e) {
 });
 
 // Quickjump on Pageload to hash position
+var quickJumpTop = null;
 if(window.location.hash) {
   var id = window.location.hash;
-  if ($(id).length > 0)
-    $('html,body').animate({ scrollTop: scrollTopFor(id) }, 0);
+  if ($(id).length > 0) {
+    quickJumpTop = scrollTopFor(id);
+    $('html,body').animate({ scrollTop: quickJumpTop }, 0);
+  }
 }
+
+// The self-hosted fonts (css/style.css) change line wrapping once loaded, which moves every section below:
+// recompute the scrollspy positions, and redo the hash quickjump unless the reader has scrolled since.
+function onLayoutSettled() {
+  $(window).scrollspy('refresh');
+  if (quickJumpTop !== null && Math.abs($(window).scrollTop() - quickJumpTop) <= 1) {
+    quickJumpTop = scrollTopFor(window.location.hash);
+    $('html,body').animate({ scrollTop: quickJumpTop }, 0);
+  }
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(onLayoutSettled);
+}
+$(window).on('load', onLayoutSettled);
 
 // bootstrap popover
 $('a[data-toggle=popover]')
