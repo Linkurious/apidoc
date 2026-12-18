@@ -50,9 +50,6 @@ require([
     'pathToRegexp'
 ], function($, _, locale, Handlebars, apiProject, apiData, prettyPrint, sampleRequest, semver, WebFont) {
 
-    // load google web fonts
-    loadGoogleFontCss();
-
     var api = apiData.api;
 
     //
@@ -322,24 +319,41 @@ require([
     });
     $('#sections').append( content );
 
-    // Bootstrap Scrollspy
-    $(this).scrollspy({ target: '#scrollingNav', offset: 18 });
+    // Space kept above a section when scrolling to it: the fixed header (only rendered when the project has one) plus a gap
+    function headerOffset() {
+        return ($('header').outerHeight() || 0) + 20;
+    }
+
+    // Scroll position that keeps a section clear of the fixed header
+    function scrollTopFor(id) {
+        return parseInt($(id).offset().top - headerOffset());
+    }
+
+    // Bootstrap Scrollspy, with the same offset as the anchor scroll (+2px for rounding) so the clicked entry is the active one
+    $(this).scrollspy({ target: '#scrollingNav', offset: headerOffset() + 2 });
 
     // Content-Scroll on Navigation click.
     $('.sidenav').find('a').on('click', function(e) {
         e.preventDefault();
         var id = $(this).attr('href');
         if ($(id).length > 0)
-            $('html,body').animate({ scrollTop: parseInt($(id).offset().top) }, 400);
+            $('html,body').animate({ scrollTop: scrollTopFor(id) }, 400);
         window.location.hash = $(this).attr('href');
     });
 
     // Quickjump on Pageload to hash position.
+    var quickJumpTop = null;
     if(window.location.hash) {
         var id = window.location.hash;
-        if ($(id).length > 0)
-            $('html,body').animate({ scrollTop: parseInt($(id).offset().top) }, 0);
+        if ($(id).length > 0) {
+            quickJumpTop = scrollTopFor(id);
+            $('html,body').animate({ scrollTop: quickJumpTop }, 0);
+        }
     }
+
+    // fonts are self-hosted in css/ (no Google Fonts request): wait for them now that the content is rendered,
+    // so the fonts the documentation actually uses (Roboto, Roboto Mono in code blocks) are part of the wait
+    waitForFonts();
 
     /**
      * Check if Parameter (sub) List has a type Field.
@@ -472,7 +486,7 @@ require([
 
         if (window.location.hash) {
             var id = window.location.hash;
-            $('html,body').animate({ scrollTop: parseInt($(id).offset().top) - 18 }, 0);
+            $('html,body').animate({ scrollTop: scrollTopFor(id) }, 0);
         }
     }
 
@@ -701,18 +715,21 @@ require([
     }
 
     /**
-     * Load google fonts.
+     * Once the self-hosted fonts are loaded (text metrics change the section offsets), update the scrollspy and
+     * redo the hash quickjump unless the reader has scrolled since. Same as onLayoutSettled() in main_static.js.
      */
-    function loadGoogleFontCss() {
-        WebFont.load({
-            active: function() {
-                // Update scrollspy
-                $(window).scrollspy('refresh')
-            },
-            google: {
-                families: ['Source Code Pro', 'Source Sans Pro:n4,n6,n7']
+    function waitForFonts() {
+        function onLayoutSettled() {
+            $(window).scrollspy('refresh');
+            if (quickJumpTop !== null && Math.abs($(window).scrollTop() - quickJumpTop) <= 1) {
+                quickJumpTop = scrollTopFor(window.location.hash);
+                $('html,body').animate({ scrollTop: quickJumpTop }, 0);
             }
-        });
+        }
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(onLayoutSettled);
+        }
+        $(window).on('load', onLayoutSettled);
     }
 
     /**
